@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>公众号用户抽奖程序</title>
+<!-- 引入五彩纸屑特效库 -->
+<script src="https://image.uc.cn/s/uae/g/3n/mos-production/cdn.jsdelivr.net/npm/canvas-confetti/1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+        /* 全局重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* 防止背景图片滚动 */
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        /* 背景层：使用产品设计书提供的图片 */
+        .bg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            /* 背景图片URL */
+            background-image: url('https://agent.qianwen.com/mos/a6f6f7fb1b204974b0092f68483712b2/2f311d208a27a073930e82d3b570d315');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* 遮罩层：为了让前景内容更清晰，添加一层极淡的遮罩 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 0;
+        }
+
+        /* 主容器：垂直水平居中 */
+        .main-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center; /* 垂直居中 */
+            align-items: center;     /* 水平居中 */
+            padding: 20px;
+        }
+
+        /* 抽奖卡片：玻璃拟态风格 */
+        .lottery-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 24px;
+            padding: 40px 30px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            transition: transform 0.3s ease;
+        }
+
+        .lottery-card:hover {
+            transform: translateY(-5px);
+        }
+
+        /* 标题样式 */
+        .card-title {
+            font-size: 1.5rem;
+            color: #333;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .card-subtitle {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        /* 抽奖按钮样式 */
+        .draw-btn {
+            background: linear-gradient(135deg, #FFB347 0%, #FFCC33 100%);
+            color: #fff;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 179, 71, 0.4);
+            transition: all 0.3s ease;
+            outline: none;
+            font-weight: bold;
+            width: 100%;
+            max-width: 280px;
+        }
+
+        .draw-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(255, 179, 71, 0.6);
+        }
+
+        .draw-btn:active {
+            transform: scale(0.95);
+        }
+
+        .draw-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* 结果显示区域 */
+        .result-area {
+            margin-top: 25px;
+            min-height: 100px; /* 预留空间防止跳动 */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s ease;
+        }
+
+        .result-area.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 结果文字样式 */
+        .result-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .result-text.win {
+            color: #d35400; /* 暖色调强调中奖 */
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        /* 入群链接样式 */
+        .group-link {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 10px 20px;
+            background-color: #fff;
+            color: #007bff;
+            text-decoration: none;
+            border-radius: 8px;
+            border: 1px solid #007bff;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+
+        .group-link:hover {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        /* 加载动画（简单的旋转圆圈） */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 480px) {
+            .lottery-card {
+                padding: 30px 20px;
+                width: 90%;
+            }
+            .card-title {
+                font-size: 1.3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- 背景层 -->
+<div class="bg-layer"></div>
+<div class="overlay"></div>
+<!-- 主内容区 -->
+<main class="main-container">
+<div class="lottery-card">
+<h1 class="card-title">每日幸运抽奖</h1>
+<p class="card-subtitle">点击下方按钮，开启今日好运</p>
+<!-- 抽奖按钮 -->
+<button class="draw-btn" id="drawBtn" onclick="startLottery()">
+                立即抽奖
+            </button>
+<!-- 结果显示区域 -->
+<div class="result-area" id="resultArea">
+<!-- 内容将通过JS动态插入 -->
+</div>
+</div>
+</main>
+<script>
+        // 获取DOM元素
+        const drawBtn = document.getElementById('drawBtn');
+        const resultArea = document.getElementById('resultArea');
+
+        /**
+         * 开始抽奖逻辑
+         */
+        function startLottery() {
+            // 1. 更改按钮状态，防止重复点击
+            drawBtn.disabled = true;
+            drawBtn.innerHTML = '<span class="spinner"></span>抽奖中...';
+            
+            // 隐藏之前的结果（如果有）
+            resultArea.classList.remove('show');
+            resultArea.innerHTML = '';
+
+            // 2. 模拟网络延迟或计算过程 (1.5秒)
+            setTimeout(() => {
+                // 3. 执行随机逻辑 (50%概率)
+                const isWin = Math.random() < 0.5;
+                
+                // 4. 根据结果显示内容
+                displayResult(isWin);
+
+                // 5. 恢复按钮状态（可选：如果允许重复抽奖，可以恢复；如果不允许，则保持禁用）
+                // 这里设计为抽奖一次后按钮变为"再抽一次"，方便演示
+                drawBtn.disabled = false;
+                drawBtn.innerHTML = '再抽一次';
+                
+            }, 1500);
+        }
+
+        /**
+         * 显示结果
+         * @param {boolean} win - 是否中奖
+         */
+        function displayResult(win) {
+            resultArea.classList.add('show');
+
+            if (win) {
+                // 中奖逻辑
+                const winText = "恭喜你中奖，成为免费入群获取AI工具交流分享通道的幸运儿";
+                const linkHtml = `
+                    <a href="https://example.com/ai-group" class="group-link" target="_blank">
+                        <i class="fa-solid fa-users"></i> 点击这里加入AI工具交流分享群
+                    </a>
+                `;
+                
+                resultArea.innerHTML = `
+                    <div class="result-text win">${winText}</div>
+                    ${linkHtml}
+                `;
+
+                // 触发五彩纸屑特效
+                triggerConfetti();
+            } else {
+                // 未中奖逻辑
+                const loseText = "谢谢关注";
+                resultArea.innerHTML = `
+                    <div class="result-text">${loseText}</div>
+                    <div style="font-size: 0.9rem; color: #888; margin-top: 5px;">不要灰心，明天再来试试吧！</div>
+                `;
+            }
+        }
+
+        /**
+         * 触发五彩纸屑特效
+         */
+        function triggerConfetti() {
+            const count = 200;
+            const defaults = {
+                origin: { y: 0.7 }
+            };
+
+            function fire(particleRatio, opts) {
+                confetti(Object.assign({}, defaults, opts, {
+                    particleCount: Math.floor(count * particleRatio)
+                }));
+            }
+
+            fire(0.25, {
+                spread: 26,
+                startVelocity: 55,
+            });
+            fire(0.2, {
+                spread: 60,
+            });
+            fire(0.35, {
+                spread: 100,
+                decay: 0.91,
+                scalar: 0.8
+            });
+            fire(0.1, {
+                spread: 120,
+                startVelocity: 25,
+                decay: 0.92,
+                scalar: 1.2
+            });
+            fire(0.1, {
+                spread: 120,
+                startVelocity: 45,
+            });
+        }
+    </script>
+</body>
+</html>
